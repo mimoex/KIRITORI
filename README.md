@@ -64,9 +64,8 @@ KIRITORI uses native macOS frameworks and does not require Electron or another b
 Clone the repository and build the application:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/mimoex/KIRITORI.git
 cd KIRITORI
-
 make
 ```
 
