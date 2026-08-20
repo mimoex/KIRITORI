@@ -14,6 +14,10 @@ let package = Package(
         .executableTarget(
             name: "KIRITORI",
             path: "Sources/KIRITORI"
+        ),
+        .testTarget(
+            name: "KIRITORITests",
+            dependencies: ["KIRITORI"]
         )
     ]
 )
