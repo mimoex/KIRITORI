@@ -9,7 +9,6 @@ enum CaptureError:
     case screenIDUnavailable
     case displayUnavailable
     case invalidSelection
-    case cropFailed
 
     var errorDescription: String? {
         switch self {
@@ -28,10 +27,6 @@ enum CaptureError:
             選択範囲が不正です。
             """
 
-        case .cropFailed:
-            return """
-            スクリーンショットの切り抜きに失敗しました。
-            """
         }
     }
 }
@@ -132,35 +127,56 @@ enum CaptureManager {
             SCStreamConfiguration()
 
         /*
-         * ScreenCaptureKitでは
-         *
-         * contentRect = screen points
-         * pointPixelScale = point -> pixel
-         *
-         * なので、これをそのまま
-         * 出力pixelサイズに使う。
+         * selectionInScreenはAppKitの左下原点、
+         * sourceRectはディスプレイの左上原点。
+         * どちらも単位はpointなのでY座標だけ反転する。
          */
-
-        let pixelWidth =
-            CGDisplayPixelsWide(
-                displayID
+        let sourceRect =
+            CGRect(
+                x: selectionInScreen.minX,
+                y:
+                    screen.frame.height
+                    - selectionInScreen.maxY,
+                width: selectionInScreen.width,
+                height: selectionInScreen.height
             )
 
-        let pixelHeight =
-            CGDisplayPixelsHigh(
-                displayID
-            )
+        let pointPixelScale =
+            CGFloat(filter.pointPixelScale)
+
+        guard
+            !sourceRect.isNull,
+            !sourceRect.isEmpty,
+            pointPixelScale.isFinite,
+            pointPixelScale > 0
+        else {
+            throw CaptureError
+                .invalidSelection
+        }
+
+        configuration.sourceRect =
+            sourceRect
 
         configuration.width =
-            Int(pixelWidth)
+            Int(
+                ceil(
+                    sourceRect.width
+                    * pointPixelScale
+                )
+            )
 
         configuration.height =
-            Int(pixelHeight)
+            Int(
+                ceil(
+                    sourceRect.height
+                    * pointPixelScale
+                )
+            )
 
         configuration.showsCursor =
             false
 
-        let fullImage =
+        let capturedImage =
             try await
             SCScreenshotManager
                 .captureImage(
@@ -171,112 +187,10 @@ enum CaptureManager {
                         configuration
                 )
 
-        /*
-         * 実際に返された画像サイズから
-         * point -> pixel の倍率を求める。
-         *
-         * x/yを別々に出すことで
-         * display scalingにも耐える。
-         */
-
-        let scaleX =
-            CGFloat(
-                fullImage.width
-            )
-            / screen.frame.width
-
-        let scaleY =
-            CGFloat(
-                fullImage.height
-            )
-            / screen.frame.height
-
-        /*
-         * AppKit view coordinates:
-         *
-         *     ↑ y
-         *     │
-         *     └────→ x
-         *
-         * CGImage:
-         *
-         *     ┌────→ x
-         *     │
-         *     ↓ y
-         *
-         * なのでYを反転する。
-         */
-
-        let x =
-            selectionInScreen.minX
-            * scaleX
-
-        let y =
-            (
-                screen.frame.height
-                - selectionInScreen.maxY
-            )
-            * scaleY
-
-        let width =
-            selectionInScreen.width
-            * scaleX
-
-        let height =
-            selectionInScreen.height
-            * scaleY
-
-        var cropRect =
-            CGRect(
-                x: x,
-                y: y,
-                width: width,
-                height: height
-            )
-            .integral
-
-        let imageBounds =
-            CGRect(
-                x: 0,
-                y: 0,
-
-                width:
-                    fullImage.width,
-
-                height:
-                    fullImage.height
-            )
-
-        cropRect =
-            cropRect.intersection(
-                imageBounds
-            )
-
-        guard
-            !cropRect.isNull,
-            !cropRect.isEmpty,
-            cropRect.width > 0,
-            cropRect.height > 0
-        else {
-            throw CaptureError
-                .invalidSelection
-        }
-
-        guard
-            let cropped =
-                fullImage.cropping(
-                    to:
-                        cropRect
-                )
-        else {
-            throw CaptureError
-                .cropFailed
-        }
-
         let image =
             NSImage(
                 cgImage:
-                    cropped,
+                    capturedImage,
 
                 size:
                     selectionInScreen
