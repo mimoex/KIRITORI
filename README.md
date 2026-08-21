@@ -1,5 +1,7 @@
 # KIRITORI
 
+**English** | [日本語](README_JA.md)
+
 **[SETUNA2](https://github.com/hpywin/SETUNA2) inspired screenshot pinning utility for macOS.**
 
 KIRITORI is a lightweight native macOS utility for capturing part of the screen and keeping the captured image floating above other windows.
@@ -129,7 +131,6 @@ The core screenshot-pinning workflow is functional, including repeated captures 
 
 Possible future improvements include:
 
-* Screenshot scaling presets
 * Opacity control
 * Re-capturing the previous region
 * Optional mouse passthrough
